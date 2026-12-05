@@ -29,16 +29,32 @@ export function reportError(error: { status: number; message: string }) {
   return error.status === 503 ? "The report timed out. Try again." : error.message;
 }
 
-export type ReportSection = "overview" | "sales-breakdown";
+export type ReportSection = "overview" | "sales-breakdown" | "inventory-availability";
 
 export function reportQuery(values: SearchParams) {
   const filters = overviewQuery(values);
   const section: ReportSection =
-    values.section === "sales-breakdown" ? "sales-breakdown" : "overview";
+    values.section === "sales-breakdown" || values.section === "inventory-availability"
+      ? values.section
+      : "overview";
   if (section === "sales-breakdown") {
     filters.query.set("table", values.table === "categories" ? "categories" : "items");
     if (typeof values.offset === "string" && /^\d{1,9}$/.test(values.offset)) {
       filters.query.set("offset", values.offset);
+    }
+  }
+  if (section === "inventory-availability") {
+    const selected = values.table;
+    const table =
+      selected === "availability" ||
+      selected === "stockout_intervals" ||
+      selected === "availability_intervals"
+        ? selected
+        : "ingredients";
+    filters.query.set("table", table);
+    for (const key of ["offset", "ingredient_id", "item_id"] as const) {
+      const value = values[key];
+      if (typeof value === "string" && /^\d{1,9}$/.test(value)) filters.query.set(key, value);
     }
   }
   return { ...filters, section };

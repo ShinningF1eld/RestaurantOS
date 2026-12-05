@@ -15,7 +15,7 @@ validation use the separate Milestone 10 worktree and disposable test resources.
 | #86 Inventory and availability reports | R1, R2, R4–R7 | PostgreSQL fixture reconciled 1.250 g waste, one depleted start, 79,200 covered stockout seconds and 82,800 enabled seconds. Verified coverage states, interval pagination and a missing detail ID. Broader interruption and concurrency checks remain. |
 | #87 Overview dashboard | R1, R2, R6 | Implemented SSR and browser refresh. Frontend static and test gates passed. Real Chromium verification remains. |
 | #88 Sales dashboard | R1, R3, R6 | Implemented item/category tables, paging and URL state. Frontend static passed. Real Chromium late-completion and rename journey is pending. |
-| #89 Inventory and availability dashboard | R1, R4–R6 | Pending |
+| #89 Inventory and availability dashboard | R1, R4–R6 | Implemented ledger, coverage, and interval details with shared controls. Frontend static and test gates ran. Targeted Chromium jobs are running. |
 | #90 Plans and representative workload | R7, R9 | Pending |
 | #91 Integrated acceptance | R1–R9 | Pending. Candidate CI depends on publication authorization. |
 

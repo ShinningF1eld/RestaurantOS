@@ -10,6 +10,7 @@ import type { DashboardReport } from "@/types/analytics";
 import Overview, { ReportDates } from "./Overview";
 import { reportError } from "./filters";
 import SalesBreakdown from "./SalesBreakdown";
+import InventoryView from "./InventoryView";
 
 export type ReportState =
   { report: DashboardReport; error?: never } | { report?: never; error: string };
@@ -91,7 +92,9 @@ export default function ReportView({
   return (
     <div className="space-y-4" aria-busy={pending}>
       <ReportDates range={state.report.range} />
-      {"table" in state.report ? (
+      {"coverage" in state.report ? (
+        <InventoryView report={state.report} path={path} query={query} />
+      ) : "table" in state.report ? (
         <SalesBreakdown report={state.report} path={path} query={query} />
       ) : (
         <Overview report={state.report} />

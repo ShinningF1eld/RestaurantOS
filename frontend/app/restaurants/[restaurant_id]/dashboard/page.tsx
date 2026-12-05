@@ -35,7 +35,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
     <div className="space-y-4">
       <PageHeader
         title="Restaurant Overview"
-        description="Order value, completed sales, and cancellations by reporting period."
+        description="Sales, inventory movements, and staff availability by reporting period."
       />
       <nav
         aria-label="Report sections"
@@ -45,6 +45,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
           [
             ["overview", "Overview"],
             ["sales-breakdown", "Sales Breakdown"],
+            ["inventory-availability", "Inventory & Availability"],
           ] as const
         ).map(([value, label]) => (
           <Link

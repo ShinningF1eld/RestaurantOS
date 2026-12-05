@@ -106,4 +106,71 @@ export interface SalesBreakdownReport {
   rows: SalesBreakdownRow[];
 }
 
-export type DashboardReport = OverviewReport | SalesBreakdownReport;
+export type DashboardReport = OverviewReport | SalesBreakdownReport | InventoryReport;
+
+export type InventoryReportTable =
+  "ingredients" | "availability" | "stockout_intervals" | "availability_intervals";
+
+export type CoveredWindow = {
+  status: "uninitialized" | "uncovered" | "partial" | "covered";
+  start: string | null;
+  end: string | null;
+};
+
+export interface MovementMetrics {
+  unit: string;
+  usage: ManagementMetric;
+  waste: ManagementMetric;
+}
+
+export interface IngredientReportRow {
+  id: number;
+  name: string;
+  movement: MovementMetrics;
+  stockout_starts: ManagementMetric;
+  stockout_seconds: ManagementMetric;
+}
+
+export interface AvailabilityReportRow {
+  id: number;
+  name: string;
+  enabled_seconds: ManagementMetric;
+  disabled_seconds: ManagementMetric;
+}
+
+export interface IntervalReportRow {
+  id: number;
+  opened_at: string;
+  closed_at: string | null;
+  opening_reason: string;
+  closing_reason: string | null;
+  enabled: boolean | null;
+  current_seconds: number | null;
+  prior_seconds: number | null;
+}
+
+interface InventoryReportBase {
+  range: ReportRange;
+  coverage: {
+    observed_at: string | null;
+    current: CoveredWindow;
+    prior: CoveredWindow;
+  };
+  limit: number;
+  offset: number;
+  total_rows: number;
+  totals: {
+    movements: MovementMetrics[];
+    stockout_starts: ManagementMetric | null;
+    stockout_seconds: ManagementMetric | null;
+    enabled_seconds: ManagementMetric | null;
+    disabled_seconds: ManagementMetric | null;
+  };
+}
+
+export type InventoryReport = InventoryReportBase &
+  (
+    | { table: "ingredients"; rows: IngredientReportRow[] }
+    | { table: "availability"; rows: AvailabilityReportRow[] }
+    | { table: "stockout_intervals" | "availability_intervals"; rows: IntervalReportRow[] }
+  );

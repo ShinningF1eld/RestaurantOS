@@ -132,6 +132,16 @@ with engine.begin() as connection:
             },
         )
         assert updated.rowcount == 1
+    elif sys.argv[1] == "unassign":
+        removed = connection.execute(
+            text(
+                "DELETE FROM restaurant_assignments a USING memberships m "
+                "WHERE a.membership_id=m.id AND a.organization_id=m.organization_id "
+                "AND m.user_id=:user AND a.restaurant_id=:branch"
+            ),
+            {"user": user_id, "branch": int(sys.argv[3])},
+        )
+        assert removed.rowcount == 1
     elif sys.argv[1] in {"employee", "manager"}:
         restaurant_id = int(sys.argv[3])
         member = connection.execute(
