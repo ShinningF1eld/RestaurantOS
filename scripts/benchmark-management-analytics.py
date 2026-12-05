@@ -93,7 +93,48 @@ def seed(database, password):
         }
 
 
-def reconcile(database, path, body):
+def reconcile_intervals(connection, body, filters, key):
+    table = body["table"]
+    covered = body["coverage"][key]
+    assert covered["status"] == "covered"
+    start = datetime.fromisoformat(covered["start"])
+    end = datetime.fromisoformat(covered["end"])
+    totals = body["totals"]
+
+    def seconds(opened, closed):
+        return max(0, (min(closed or end, end) - max(opened, start)).total_seconds())
+
+    if table in {"ingredients", "stockout_intervals"}:
+        records = connection.execute(
+            "SELECT opened_at,closed_at,opening_origin FROM inventory_stockout_intervals "
+            "WHERE restaurant_id=1 AND (CAST(%s AS integer) IS NULL OR ingredient_id=%s)",
+            (filters.get("ingredient_id"), filters.get("ingredient_id")),
+        ).fetchall()
+        expected_starts = sum(
+            origin == "depleted" and start <= opened < end
+            for opened, _, origin in records
+        )
+        assert totals["stockout_starts"][key] == expected_starts
+        assert totals["stockout_seconds"][key] == int(
+            sum(seconds(opened, closed) for opened, closed, _ in records)
+        )
+    else:
+        records = connection.execute(
+            "SELECT opened_at,closed_at,enabled FROM catalog_availability_intervals "
+            "WHERE restaurant_id=1 AND (CAST(%s AS integer) IS NULL OR item_id=%s)",
+            (filters.get("item_id"), filters.get("item_id")),
+        ).fetchall()
+        for name, enabled in (("enabled_seconds", True), ("disabled_seconds", False)):
+            assert totals[name][key] == int(
+                sum(
+                    seconds(opened, closed)
+                    for opened, closed, setting in records
+                    if setting == enabled
+                )
+            )
+
+
+def reconcile(database, path, body, filters):
     with psycopg.connect(database.sync_url) as connection:
         for key in ("current", "prior"):
             window = body["range"][key]
@@ -133,6 +174,8 @@ def reconcile(database, path, body):
                     assert Decimal(row["waste"][key]) == expected.get(
                         (row["unit"], "waste"), 0
                     )
+            if path == "inventory-availability":
+                reconcile_intervals(connection, body, filters, key)
         if "total_rows" in body:
             assert len(body["rows"]) == max(
                 0, min(body["limit"], body["total_rows"] - body["offset"])
@@ -173,7 +216,7 @@ def measurements(database, client, samples, captured):
             response.raise_for_status()
             queries = captured[:]
             body = response.json()
-            reconcile(database, path, body)
+            reconcile(database, path, body, selector)
             durations = []
             for _ in range(samples):
                 captured.clear()
@@ -336,7 +379,7 @@ def main():
                     "/api/restaurants/1/analytics/" + path, params=params
                 )
                 response.raise_for_status()
-                reconcile(database, path, response.json())
+                reconcile(database, path, response.json(), params)
 
         options.output.parent.mkdir(parents=True, exist_ok=True)
         options.output.write_text(
