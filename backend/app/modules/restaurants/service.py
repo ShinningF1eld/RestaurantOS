@@ -91,9 +91,6 @@ class RestaurantService:
                 restaurant.phone = command.phone
             await self._restaurants.flush()
             await self._restaurants.refresh(restaurant)
-            await register_new_branch_coverage(
-                self._session, context.organization_id, restaurant.id
-            )
             record(
                 self._session,
                 context,

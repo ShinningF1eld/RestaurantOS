@@ -25,6 +25,7 @@ def test_coverage_is_atomic_scoped_and_idempotent(
         "/api/restaurants", json={"name": "New coverage branch"}
     )
     assert normal_branch.status_code == 201, normal_branch.text
+    new_branch_id = normal_branch.json()["id"]
 
     async def seed_legacy():
         async with AsyncSessionLocal() as db, db.begin():
@@ -84,6 +85,15 @@ def test_coverage_is_atomic_scoped_and_idempotent(
     assert (
         client.portal.call(read, normal_branch.json()["id"])[0].source
         == "branch_creation"
+    )
+    initial_marker = client.portal.call(read, new_branch_id)[0]
+    renamed = client.put(
+        f"/api/restaurants/{new_branch_id}", json={"name": "Renamed branch"}
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert (
+        client.portal.call(read, new_branch_id)[0].observed_at
+        == initial_marker.observed_at
     )
     with pytest.raises(ValueError, match="scope"):
         client.portal.call(initialize, branch, uuid4())
