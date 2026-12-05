@@ -11,7 +11,7 @@ validation use the separate Milestone 10 worktree and disposable test resources.
 | #82 Sales breakdown | R1–R3, R6, R7 | Targeted PostgreSQL fixture reconciled late completion, deletion, legacy grouping and pagination. Bounded M9 collector route admission passed. Worker interruption and broader replay checks remain. |
 | #83 Staff availability intervals | R5, R7, R8 | PostgreSQL fixture proved create, disable, re-enable, idempotent updates, unrelated edits, audit rollback and retained hard-delete history. Controlled lock-overlap and migration-specific evidence remain. |
 | #84 Ingredient stockout intervals | R4, R7, R8 | PostgreSQL fixture proved initial, archived, restored, replenished and depleted origins, plus an idempotent waste replay. Acceptance overlap and migration runner evidence remain. |
-| #85 Coverage initialization and cutover rehearsal | R4, R5, R7, R8 | Pending. Existing deletion guard counts the creation audit entry as operational history. Preserve that guard and demonstrate that coverage metadata leaves previously deletable branches eligible. |
+| #85 Coverage initialization and cutover rehearsal | R4, R5, R7, R8 | Targeted coverage rollback, retry, shared timestamp, branch scope and eligible branch deletion passed. Guarded restore rehearsal is running. Existing deletion guard counts the creation audit entry as operational history. Preserve that guard and demonstrate that coverage metadata leaves previously deletable branches eligible. |
 | #86 Inventory and availability reports | R1, R2, R4–R7 | Pending |
 | #87 Overview dashboard | R1, R2, R6 | Pending |
 | #88 Sales dashboard | R1, R3, R6 | Pending |

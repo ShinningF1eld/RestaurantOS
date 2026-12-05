@@ -849,6 +849,50 @@ def verify_maintenance_cutover(
                 == 2
             )
         assert current_revision(restored) == head
+        if "m10_report_coverage" in ancestors(migration_script(), head):
+            first_coverage = cli("analytics-init-coverage")
+            second_coverage = cli("analytics-init-coverage")
+            assert first_coverage["outcome"] == "initialized"
+            assert second_coverage["outcome"] == "already_initialized"
+            assert first_coverage["observed_at"] == second_coverage["observed_at"]
+            with psycopg.connect(restored.sync_url) as connection:
+                assert legacy_data_snapshot(connection) == before
+                coverage = connection.execute(
+                    "SELECT observed_at, source, reason, operator FROM analytics_report_coverage"
+                ).fetchone()
+                assert coverage is not None
+                assert coverage[1:3] == ("maintenance", "Disposable cutover rehearsal")
+                assert coverage[3]
+                assert connection.execute(
+                    "SELECT opened_at, opening_cause FROM catalog_availability_intervals"
+                ).fetchall() == [(coverage[0], "baseline")]
+                after = schema_snapshot(connection)
+            rejected = subprocess.run(
+                [sys.executable, "-m", "alembic", "downgrade", "m10_stockouts"],
+                cwd=BACKEND,
+                env=isolated,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert rejected.returncode != 0
+            assert (
+                "Downgrade would discard interval coverage provenance"
+                in rejected.stderr
+            )
+            assert current_revision(restored) == head
+            with psycopg.connect(restored.sync_url) as connection:
+                assert schema_snapshot(connection) == after
+                assert (
+                    connection.execute(
+                        "SELECT observed_at, source, reason, operator FROM analytics_report_coverage"
+                    ).fetchone()
+                    == coverage
+                )
+            print(
+                "PASS: restored M10 baseline, stable rerun, and coverage downgrade guard",
+                flush=True,
+            )
         run_alembic("check", env=isolated)
     print(
         "PASS: disposable backup/restore, legacy cutover CLI/rerun/rebuild/reconcile and maintenance downgrade guard",

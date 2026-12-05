@@ -1,12 +1,13 @@
 """Retained analytics revisions and derived daily completed sales."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKeyConstraint,
     Numeric,
     String,
@@ -68,3 +69,24 @@ class DailySales(Base):
     order_count: Mapped[int] = mapped_column(nullable=False)
     # Daily sums must exceed the precision of any individual order.
     sales: Mapped[Decimal] = mapped_column(Numeric(20, 2), nullable=False)
+
+
+class ReportCoverage(Base):
+    """Provenance for the start of a branch's continuously observed history."""
+
+    __tablename__ = "analytics_report_coverage"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "organization_id"],
+            ["restaurants.id", "restaurants.organization_id"],
+            ondelete="CASCADE",
+            name="fk_analytics_report_coverage_branch",
+        ),
+    )
+
+    restaurant_id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column()
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column()
+    reason: Mapped[str] = mapped_column()
+    operator: Mapped[str | None] = mapped_column()

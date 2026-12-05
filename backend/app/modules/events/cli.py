@@ -43,6 +43,15 @@ async def run(arguments: argparse.Namespace) -> dict[str, object]:
                 else analytics.reconcile
             )
             return await method(arguments.organization_id, arguments.restaurant_id)
+        if arguments.command == "analytics-init-coverage":
+            from app.modules.analytics.coverage_service import ReportCoverageService
+
+            return await ReportCoverageService(AsyncSessionLocal).initialize(
+                arguments.organization_id,
+                arguments.restaurant_id,
+                reason=arguments.reason,
+                maintenance_confirmed=arguments.maintenance_confirmed,
+            )
         if arguments.command in {"initialize", "analytics-rebuild"}:
             from app.modules.events.maintenance import EventMaintenanceService
 
@@ -93,7 +102,7 @@ def main() -> None:
         command = commands.add_parser(name)
         command.add_argument("--organization-id", required=True, type=UUID)
         command.add_argument("--restaurant-id", required=True, type=int)
-    for name in ("initialize", "analytics-rebuild"):
+    for name in ("initialize", "analytics-rebuild", "analytics-init-coverage"):
         command = commands.add_parser(name)
         command.add_argument("--organization-id", required=True, type=UUID)
         command.add_argument("--restaurant-id", required=True, type=int)
