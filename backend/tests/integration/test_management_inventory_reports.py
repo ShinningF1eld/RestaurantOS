@@ -73,6 +73,7 @@ def test_inventory_report_clips_coverage_and_reconciles_ledger(authenticated_cli
     assert row["stockout_seconds"]["current"] == 79200
     assert row["stockout_starts"]["change"] is None
     assert current["totals"]["stockout_seconds"]["current"] == 79200
+    assert current["totals"]["stockout_starts"]["current"] == 1
     assert report(day="2026-11-29")["rows"][0]["stockout_seconds"]["current"] is None
     uncovered = report(
         day="2026-11-29", table="stockout_intervals", ingredient_id=ingredient

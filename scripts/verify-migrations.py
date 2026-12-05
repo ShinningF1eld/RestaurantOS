@@ -676,8 +676,10 @@ def verify_trace_metadata_migration(
         )
     # Compatible old code only: no ORM from the current app is run during downgrade.
     run_alembic(
-        "downgrade", "c3d8e1f52a74", env=env
-    )  # pragma: allowlist secret - public revision
+        "downgrade",
+        "c3d8e1f52a74",  # pragma: allowlist secret - public revision
+        env=env,
+    )
     with psycopg.connect(database.sync_url) as connection:
         assert snapshot(connection) == before
         assert legacy_data_snapshot(connection) == business
@@ -952,6 +954,52 @@ def verify_order_sales_attribution(
     )
 
 
+def verify_interval_downgrade_guards(
+    database: TestDatabase, env: Mapping[str, str], head: str
+) -> None:
+    for table, insert, target, message in (
+        (
+            "catalog_availability_intervals",
+            "INSERT INTO catalog_availability_intervals "
+            "(organization_id,restaurant_id,item_id,item_name,enabled,opening_cause,opened_at) "
+            "SELECT organization_id,id,101,'Legacy item',true,'baseline',now() FROM restaurants WHERE id=101",
+            "m10_order_snapshots",
+            "Downgrade would discard staff availability history",
+        ),
+        (
+            "inventory_stockout_intervals",
+            "INSERT INTO inventory_stockout_intervals "
+            "(organization_id,restaurant_id,ingredient_id,opening_origin,opened_at) "
+            "SELECT organization_id,id,101,'baseline',now() FROM restaurants WHERE id=101",
+            "m10_availability",
+            "Downgrade would discard ingredient stockout history",
+        ),
+    ):
+        with psycopg.connect(database.sync_url) as connection:
+            connection.execute(insert)
+            schema = schema_snapshot(connection)
+            before = connection.execute(f"SELECT * FROM {table}").fetchall()
+            assert len(before) == 1
+        rejected = subprocess.run(
+            [sys.executable, "-m", "alembic", "downgrade", target],
+            cwd=BACKEND,
+            env=dict(env),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert rejected.returncode != 0 and message in rejected.stderr
+        assert current_revision(database) == head
+        with psycopg.connect(database.sync_url) as connection:
+            assert schema_snapshot(connection) == schema
+            assert connection.execute(f"SELECT * FROM {table}").fetchall() == before
+            connection.execute(f"DELETE FROM {table} WHERE id = %s", (before[0][0],))
+    print(
+        "PASS: interval downgrade guards preserve staff and stockout histories",
+        flush=True,
+    )
+
+
 def verify_legacy(head: str, script: ScriptDirectory, fail_after: str | None) -> None:
     graph = ancestors(script, head)
     if LEGACY_BASELINE not in graph:
@@ -993,6 +1041,9 @@ def verify_legacy(head: str, script: ScriptDirectory, fail_after: str | None) ->
 
         if "m10_order_snapshots" in graph:
             verify_order_sales_attribution(database, env, head)
+
+        if "m10_stockouts" in graph:
+            verify_interval_downgrade_guards(database, env, head)
 
         if ORDER_INVENTORY_REVISION in graph:
             if RECIPE_REVISION not in graph:

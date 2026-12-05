@@ -175,8 +175,8 @@ class InventoryReportRepository:
         totals = InventoryTotals(
             movements=[by_unit(row) for row in by_unit_totals],
             stockout_starts=coverage.compare(
-                sum(row.starts_current for row in by_unit_totals),
-                sum(row.starts_prior for row in by_unit_totals),
+                int(sum(row.starts_current for row in by_unit_totals)),
+                int(sum(row.starts_prior for row in by_unit_totals)),
             ),
             stockout_seconds=coverage.compare(
                 int(sum(row.seconds_current for row in by_unit_totals)),

@@ -850,7 +850,19 @@ def test_manual_receipt_waste_and_count_serialize_with_acceptance(
     assert manual.status_code == expected_manual_status, manual.text
     assert balance(client, restaurant, ingredient["id"]) == expected_balance
     assert len(movement_rows(order_id)) == 1
+    with engine.connect() as db:
+        stockouts = db.execute(
+            text(
+                "SELECT opening_origin, closing_cause, opened_at, closed_at "
+                "FROM inventory_stockout_intervals WHERE ingredient_id=:id"
+            ),
+            {"id": ingredient["id"]},
+        ).all()
     if kind == "receipt":
+        assert len(stockouts) == 1
+        origin, resolution, opened, closed = stockouts[0]
+        assert (origin, resolution) == ("depleted", "replenished")
+        assert opened <= closed
         episodes = inventory_episodes(ingredient["id"])
         assert len(episodes) == 1
         assert episodes[0]["opening_source"] == "order_acceptance"
@@ -861,6 +873,7 @@ def test_manual_receipt_waste_and_count_serialize_with_acceptance(
         assert episodes[0]["resolution_revision"] == 3
         assert inventory_state_revision(ingredient["id"]) == 3
     else:
+        assert stockouts == []
         assert inventory_episodes(ingredient["id"]) == []
         assert inventory_state_revision(ingredient["id"]) == 2
     for role_client, _ in managers:
