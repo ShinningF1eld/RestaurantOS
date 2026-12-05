@@ -1,5 +1,18 @@
 # RestaurantOS current state
 
+## Milestone 10 management analytics candidate
+
+The candidate adds three Bangkok-period reports on the restaurant dashboard.
+Sales are calculated from retained order and line facts. Inventory and staff
+availability history comes from transactional facts, with existing branches
+requiring an explicit coverage cutover. Alembic head is `m10_report_coverage`.
+The legacy dashboard API and UTC business monitoring retain their existing
+contracts. Application cutover is a separate operation. See the
+[report contract](api/management-analytics.md),
+[cutover runbook](runbooks/analytics-coverage.md), and
+[dated verification matrix](milestone10/acceptance-evidence.md) for results and
+remaining acceptance items.
+
 ## Current M9 observability issue #67 — shared validation and acceptance
 
 The required image gate exercises native monitoring configuration, dashboard

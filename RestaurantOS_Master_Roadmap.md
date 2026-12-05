@@ -1125,6 +1125,9 @@ Build reliable management metrics before ML or LLM features.
 - Dashboard metrics have documented definitions and verified fixture results.
 - Analytics queries have explain plans and appropriate indexes for the test dataset.
 
+Track the local evidence and remaining prerequisites in the
+[Milestone 10 acceptance matrix](docs/milestone10/acceptance-evidence.md).
+
 ---
 
 ## Milestone 11 — Restaurant AI analyst
