@@ -79,3 +79,31 @@ export interface OverviewReport {
   current_timeline: SalesBucket[];
   prior_timeline: SalesBucket[];
 }
+
+export interface SalesBreakdownRow {
+  id: number | null;
+  label: string;
+  identity: "id" | "legacy_name" | "unknown";
+  sales: ManagementMetric;
+  quantity: ManagementMetric;
+}
+
+export interface SalesBreakdownReport {
+  range: ReportRange;
+  table: "items" | "categories";
+  limit: number;
+  offset: number;
+  total_rows: number;
+  totals: {
+    order_sales: ManagementMetric;
+    line_sales: ManagementMetric;
+    quantity: ManagementMetric;
+    line_sales_minus_order_sales: ManagementMetric;
+    unknown_category_sales: ManagementMetric;
+    unknown_category_quantity: ManagementMetric;
+    unknown_category_sales_share: ManagementMetric;
+  };
+  rows: SalesBreakdownRow[];
+}
+
+export type DashboardReport = OverviewReport | SalesBreakdownReport;

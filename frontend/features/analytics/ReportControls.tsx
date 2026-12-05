@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { periodLabels } from "./filters";
+import { periodLabels, reportLink, type ReportSection } from "./filters";
 import type { ReportPeriodName } from "@/types/analytics";
 
 export default function ReportControls({
@@ -8,11 +8,13 @@ export default function ReportControls({
   start,
   end,
   path,
+  section,
 }: {
   period: ReportPeriodName;
   start: string;
   end: string;
   path: string;
+  section: ReportSection;
 }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
@@ -20,7 +22,7 @@ export default function ReportControls({
         {(["today", "last_7_complete_days", "last_28_complete_days"] as const).map((value) => (
           <Link
             key={value}
-            href={`${path}?period=${value}`}
+            href={reportLink(path, "", { section, period: value })}
             prefetch={false}
             aria-current={value === period ? "page" : undefined}
             className={`rounded-md border px-3 py-2 text-sm font-medium ${value === period ? "border-slate-950 bg-slate-950 text-white" : "border-slate-300 bg-white text-slate-700"}`}
@@ -30,6 +32,7 @@ export default function ReportControls({
         ))}
       </nav>
       <form action={path} className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="section" value={section} />
         <input type="hidden" name="period" value="custom" />
         <label className="grid gap-1 text-sm">
           Start date

@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import PageHeader from "@/components/ui/PageHeader";
-import { overviewQuery, reportError } from "@/features/analytics/filters";
+import { reportError, reportLink, reportQuery } from "@/features/analytics/filters";
 import ReportControls from "@/features/analytics/ReportControls";
 import ReportView, { type ReportState } from "@/features/analytics/ReportView";
-import { ApiError, getAccess, getOverviewReport } from "@/lib/api/server";
+import { ApiError, getAccess, getDashboardReport } from "@/lib/api/server";
 
 interface DashboardPageProps {
   params: Promise<{ restaurant_id: string }>;
@@ -17,11 +18,12 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   const access = await getAccess();
   if (!access.capabilities.includes("analytics.read"))
     redirect(`/restaurants/${restaurantId}/orders`);
-  const { period, start, end, query } = overviewQuery(await searchParams);
-  const endpoint = `/api/restaurants/${restaurantId}/analytics/overview?${query}`;
+  const { period, start, end, query, section } = reportQuery(await searchParams);
+  const endpoint = `/api/restaurants/${restaurantId}/analytics/${section}?${query}`;
+  const path = `/restaurants/${restaurantId}/dashboard`;
   let initial: ReportState;
   try {
-    initial = { report: await getOverviewReport(endpoint) };
+    initial = { report: await getDashboardReport(endpoint) };
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.status === 404) notFound();
@@ -35,14 +37,46 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
         title="Restaurant Overview"
         description="Order value, completed sales, and cancellations by reporting period."
       />
+      <nav
+        aria-label="Report sections"
+        className="flex flex-wrap gap-4 rounded-md border border-slate-200 bg-white p-3 text-sm"
+      >
+        {(
+          [
+            ["overview", "Overview"],
+            ["sales-breakdown", "Sales Breakdown"],
+          ] as const
+        ).map(([value, label]) => (
+          <Link
+            key={value}
+            href={reportLink(path, String(query), {
+              section: value,
+              table: undefined,
+              offset: undefined,
+            })}
+            prefetch={false}
+            aria-current={value === section ? "page" : undefined}
+            className={value === section ? "font-semibold" : "underline"}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <ReportControls
         key={String(query)}
         period={period}
         start={start}
         end={end}
-        path={`/restaurants/${restaurantId}/dashboard`}
+        path={path}
+        section={section}
       />
-      <ReportView key={endpoint} endpoint={endpoint} initial={initial} />
+      <ReportView
+        key={endpoint}
+        endpoint={endpoint}
+        initial={initial}
+        path={path}
+        query={String(query)}
+      />
     </div>
   );
 }

@@ -5,20 +5,25 @@ import { useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import type { OverviewReport } from "@/types/analytics";
+import type { DashboardReport } from "@/types/analytics";
 
 import Overview, { ReportDates } from "./Overview";
 import { reportError } from "./filters";
+import SalesBreakdown from "./SalesBreakdown";
 
 export type ReportState =
-  { report: OverviewReport; error?: never } | { report?: never; error: string };
+  { report: DashboardReport; error?: never } | { report?: never; error: string };
 
 export default function ReportView({
   endpoint,
   initial,
+  path,
+  query,
 }: {
   endpoint: string;
   initial: ReportState;
+  path: string;
+  query: string;
 }) {
   const router = useRouter();
   const [state, setState] = useState(initial);
@@ -32,7 +37,7 @@ export default function ReportView({
     setPending(true);
     try {
       const response = await apiFetch(endpoint, { signal: request.signal });
-      const report = (await response.json()) as OverviewReport;
+      const report = (await response.json()) as DashboardReport;
       if (!request.signal.aborted) setState({ report });
     } catch (error) {
       if (request.signal.aborted) return;
@@ -86,7 +91,11 @@ export default function ReportView({
   return (
     <div className="space-y-4" aria-busy={pending}>
       <ReportDates range={state.report.range} />
-      <Overview report={state.report} />
+      {"table" in state.report ? (
+        <SalesBreakdown report={state.report} path={path} query={query} />
+      ) : (
+        <Overview report={state.report} />
+      )}
     </div>
   );
 }

@@ -754,3 +754,61 @@ test("employee cannot see or call inventory operations", async ({ page, account 
   ]);
   expect(denied.map((response) => response.status())).toEqual([403, 403, 403, 403, 403]);
 });
+
+test("sales breakdown preserves creation-period attribution after a catalog rename", async ({
+  page,
+  account,
+}) => {
+  await signIn(page, account);
+  const { restaurantId, menuId } = await createCatalog(page);
+  const items = await (await page.request.get(`${api}/menus/${menuId}/items`)).json();
+  const created = await page.request.post(`${api}/api/restaurants/${restaurantId}/orders`, {
+    headers,
+    data: {
+      idempotency_key: randomUUID(),
+      items: [{ menu_item_id: items[0].menu_item_id, quantity: 2 }],
+    },
+  });
+  expect(created.status()).toBe(201);
+  const orderId = (await created.json()).order_id;
+  const originalDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(
+    new Date(Date.now() - 86_400_000),
+  );
+  const python =
+    process.env.PLAYWRIGHT_PYTHON ??
+    path.resolve(
+      "../backend/.venv",
+      process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+    );
+  execFileSync(
+    python,
+    [path.resolve("tests/seed-auth.py"), "order-date", account.id, String(orderId), originalDate],
+    { stdio: "pipe", timeout: 20_000 },
+  );
+  expect(
+    (
+      await page.request.put(`${api}/menus/${menuId}`, {
+        headers,
+        data: { name: "Browser renamed menu" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  for (const status of ["SUBMITTED", "ACCEPTED", "PREPARING", "READY", "COMPLETED"]) {
+    expect(
+      (await page.request.put(`${api}/api/orders/${orderId}`, { headers, data: { status } })).ok(),
+    ).toBeTruthy();
+  }
+  await page.goto(
+    `/restaurants/${restaurantId}/dashboard?period=custom&start_date=${originalDate}&end_date=${originalDate}`,
+  );
+  await expect(page.getByText("฿25.00", { exact: true }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Sales Breakdown", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Browser noodles" })).toContainText(
+    "฿25.00",
+  );
+  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Browser dinner" })).toContainText("฿25.00");
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: "Browser dinner" })).toBeVisible();
+  await expect(page).toHaveURL(/table=categories/);
+});

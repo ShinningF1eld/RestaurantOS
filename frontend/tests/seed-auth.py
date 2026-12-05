@@ -112,6 +112,26 @@ with engine.begin() as connection:
             ),
             {"member": str(uuid4()), "user": user_id, "org": organization_id},
         )
+    elif sys.argv[1] == "order-date":
+        from datetime import date, datetime, time, timezone
+        from zoneinfo import ZoneInfo
+
+        local_day = date.fromisoformat(sys.argv[4])
+        created_at = datetime.combine(local_day, time(12), ZoneInfo("Asia/Bangkok"))
+        updated = connection.execute(
+            text(
+                "UPDATE orders SET created_at=:at FROM restaurants r, memberships m "
+                "WHERE orders.order_id=:order_id AND r.id=orders.restaurant_id "
+                "AND m.organization_id=r.organization_id AND m.user_id=:user_id "
+                "AND orders.status='DRAFT'"
+            ),
+            {
+                "at": created_at.astimezone(timezone.utc).replace(tzinfo=None),
+                "order_id": int(sys.argv[3]),
+                "user_id": user_id,
+            },
+        )
+        assert updated.rowcount == 1
     elif sys.argv[1] in {"employee", "manager"}:
         restaurant_id = int(sys.argv[3])
         member = connection.execute(

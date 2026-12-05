@@ -28,3 +28,31 @@ export function overviewQuery(values: SearchParams) {
 export function reportError(error: { status: number; message: string }) {
   return error.status === 503 ? "The report timed out. Try again." : error.message;
 }
+
+export type ReportSection = "overview" | "sales-breakdown";
+
+export function reportQuery(values: SearchParams) {
+  const filters = overviewQuery(values);
+  const section: ReportSection =
+    values.section === "sales-breakdown" ? "sales-breakdown" : "overview";
+  if (section === "sales-breakdown") {
+    filters.query.set("table", values.table === "categories" ? "categories" : "items");
+    if (typeof values.offset === "string" && /^\d{1,9}$/.test(values.offset)) {
+      filters.query.set("offset", values.offset);
+    }
+  }
+  return { ...filters, section };
+}
+
+export function reportLink(
+  path: string,
+  periodQuery: string,
+  values: Record<string, string | number | undefined>,
+) {
+  const query = new URLSearchParams(periodQuery);
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) query.delete(key);
+    else query.set(key, String(value));
+  }
+  return `${path}?${query}`;
+}
