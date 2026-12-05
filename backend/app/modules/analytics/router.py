@@ -9,6 +9,7 @@ from app.db.database import get_db
 from app.modules.auth.dependencies import get_current_principal
 from app.modules.auth.domain.principal import AuthenticatedPrincipal
 from app.modules.analytics.domain.reporting import Overview, Period
+from app.modules.analytics.domain.sales import SalesBreakdown, SalesTable
 from app.modules.analytics.report_service import ReportService
 from app.modules.analytics.schemas import (
     DashboardMetric,
@@ -74,6 +75,9 @@ async def get_restaurant_dashboard_analytics(
     )
 
 
+ReportDate = Annotated[str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")]
+
+
 @router.get("/restaurants/{restaurant_id}/analytics/overview")
 async def get_overview(
     restaurant_id: int,
@@ -81,12 +85,8 @@ async def get_overview(
     db: Annotated[AsyncSession, Depends(get_db)],
     principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
     period: Period = "today",
-    start_date: Annotated[
-        str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-    ] = None,
-    end_date: Annotated[
-        str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-    ] = None,
+    start_date: ReportDate = None,
+    end_date: ReportDate = None,
 ) -> Overview:
     response.headers["Cache-Control"] = "private, no-store"
     return await ReportService(db, principal).overview(
@@ -104,3 +104,28 @@ def parse_report_date(value: str | None) -> date | None:
         return date.fromisoformat(value)
     except ValueError as error:
         raise ValidationError("Report dates must be valid ISO dates") from error
+
+
+@router.get("/restaurants/{restaurant_id}/analytics/sales-breakdown")
+async def get_sales_breakdown(
+    restaurant_id: int,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    period: Period = "today",
+    start_date: ReportDate = None,
+    end_date: ReportDate = None,
+    table: SalesTable = "items",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> SalesBreakdown:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await ReportService(db, principal).sales_breakdown(
+        restaurant_id,
+        period,
+        parse_report_date(start_date),
+        parse_report_date(end_date),
+        table,
+        limit,
+        offset,
+    )

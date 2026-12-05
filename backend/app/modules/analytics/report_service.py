@@ -9,13 +9,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import UnavailableError
+from app.core.errors import UnavailableError, ValidationError
 from app.modules.analytics.domain.reporting import (
     Overview,
     Period,
     overview,
     report_period,
 )
+from app.modules.analytics.domain.sales import SalesBreakdown, SalesTable
 from app.modules.analytics.repo.reporting import ReportRepository
 from app.modules.auth.domain.principal import AuthenticatedPrincipal
 from app.modules.tenancy.access import AccessService
@@ -70,3 +71,29 @@ class ReportService:
             )
             prior = await repository.order_buckets(periods.prior, periods.granularity)
             return overview(periods, current, prior)
+
+    async def sales_breakdown(
+        self,
+        restaurant_id: int,
+        period: Period,
+        start_date: date | None,
+        end_date: date | None,
+        table: SalesTable,
+        limit: int,
+        offset: int,
+    ) -> SalesBreakdown:
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValidationError(
+                "Report pagination requires a limit of 1 to 100 and a nonnegative offset"
+            )
+        async with self._snapshot(restaurant_id) as repository:
+            periods = report_period(
+                period, datetime.now(timezone.utc), start_date, end_date
+            )
+            totals = await repository.sales_summary(periods)
+            total_rows, rows = await repository.sales_page(
+                periods, table, limit, offset
+            )
+            return SalesBreakdown(
+                periods, table, limit, offset, total_rows, totals, rows
+            )

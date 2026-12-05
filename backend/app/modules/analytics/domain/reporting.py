@@ -14,7 +14,9 @@ CURRENCY = "THB"
 GROSS_STATUSES = ("SUBMITTED", "ACCEPTED", "PREPARING", "READY", "COMPLETED")
 Period = Literal["today", "last_7_complete_days", "last_28_complete_days", "custom"]
 Granularity = Literal["hour", "day"]
-Reason = Literal["no_completed_orders", "no_orders", "refunds_not_recorded"]
+Reason = Literal[
+    "no_completed_orders", "no_orders", "refunds_not_recorded", "no_line_sales"
+]
 
 
 @dataclass(frozen=True, slots=True)
