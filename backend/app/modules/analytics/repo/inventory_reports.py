@@ -404,7 +404,7 @@ class InventoryReportRepository:
 
             def starts(window: CoveredWindow) -> ColumnElement[int]:
                 if window.start is None:
-                    return literal(0)
+                    return func.count().filter(false())
                 return func.count().filter(
                     source.c.opening_reason == "depleted",
                     source.c.opened_at >= window.start,

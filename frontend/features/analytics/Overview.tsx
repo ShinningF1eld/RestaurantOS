@@ -7,7 +7,7 @@ import type {
 } from "@/types/analytics";
 
 export const formatMoney = (value: string | number) =>
-  Number(value).toLocaleString("en-US", {
+  Number(value).toLocaleString("th-TH", {
     style: "currency",
     currency: "THB",
     minimumFractionDigits: 2,

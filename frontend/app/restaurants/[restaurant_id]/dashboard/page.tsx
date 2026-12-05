@@ -54,6 +54,8 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
               section: value,
               table: undefined,
               offset: undefined,
+              item_id: undefined,
+              ingredient_id: undefined,
             })}
             prefetch={false}
             aria-current={value === section ? "page" : undefined}

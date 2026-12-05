@@ -345,7 +345,14 @@ def main():
                     "report_as_of_utc": AS_OF.isoformat(),
                     "measured_at_utc": datetime.now(UTC).isoformat(),
                     "revision": subprocess.check_output(
-                        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+                        ["git", "rev-parse", "HEAD"],
+                        cwd=ROOT,
+                        text=True,
+                        env={
+                            key: value
+                            for key, value in os.environ.items()
+                            if not key.startswith("GIT_CONFIG_")
+                        },
                     ).strip(),
                     "host": platform.platform(),
                     "python": platform.python_version(),

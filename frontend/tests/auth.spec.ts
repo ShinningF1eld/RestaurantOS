@@ -876,6 +876,8 @@ test("manager navigates inventory analytics and loses an open detail after revoc
   await expect(page.getByText("Current · Before coverage", { exact: false })).toBeVisible();
   await expect(page.getByText("Initial zero stock", { exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(page).toHaveURL(/period=today/);
+  await expect(page.getByText("Current · Partially covered", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Report rice", exact: true }).click();
   await expect(page.getByText("Stock depleted", { exact: true })).toBeVisible();
   seed("unassign");
