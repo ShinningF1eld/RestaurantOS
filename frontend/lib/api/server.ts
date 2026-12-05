@@ -10,7 +10,7 @@ import type { Restaurant } from "@/types/restaurant";
 import type { Menu } from "@/types/menu";
 import type { MenuItem } from "@/types/menu_item";
 import type { PaginatedOrders } from "@/types/order";
-import type { RestaurantDashboardAnalytics } from "@/types/analytics";
+import type { OverviewReport, RestaurantDashboardAnalytics } from "@/types/analytics";
 import type { AccessContext, Membership } from "@/types/access";
 
 export { ApiError } from "./errors";
@@ -56,3 +56,5 @@ export const getRestaurantOrders = (id: number, limit = 25, offset = 0) =>
   read<PaginatedOrders>(`/api/restaurants/${id}/orders?limit=${limit}&offset=${offset}`);
 export const getRestaurantDashboardAnalytics = (id: number) =>
   read<RestaurantDashboardAnalytics>(`/api/restaurants/${id}/analytics/dashboard`);
+
+export const getOverviewReport = (path: string) => read<OverviewReport>(path);

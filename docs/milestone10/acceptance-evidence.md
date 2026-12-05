@@ -13,7 +13,7 @@ validation use the separate Milestone 10 worktree and disposable test resources.
 | #84 Ingredient stockout intervals | R4, R7, R8 | PostgreSQL fixture proved initial, archived, restored, replenished and depleted origins, plus an idempotent waste replay. Acceptance overlap and migration runner evidence remain. |
 | #85 Coverage initialization and cutover rehearsal | R4, R5, R7, R8 | Targeted coverage rollback, retry, shared timestamp, branch scope and eligible branch deletion passed. The migrations gate passed the guarded restore rehearsal. Existing deletion guard counts the creation audit entry as operational history. Preserve that guard and demonstrate that coverage metadata leaves previously deletable branches eligible. |
 | #86 Inventory and availability reports | R1, R2, R4–R7 | PostgreSQL fixture reconciled 1.250 g waste, one depleted start, 79,200 covered stockout seconds and 82,800 enabled seconds. Verified coverage states, interval pagination and a missing detail ID. Broader interruption and concurrency checks remain. |
-| #87 Overview dashboard | R1, R2, R6 | Pending |
+| #87 Overview dashboard | R1, R2, R6 | Implemented SSR and browser refresh. Frontend static and test gates passed. Real Chromium verification remains. |
 | #88 Sales dashboard | R1, R3, R6 | Pending |
 | #89 Inventory and availability dashboard | R1, R4–R6 | Pending |
 | #90 Plans and representative workload | R7, R9 | Pending |

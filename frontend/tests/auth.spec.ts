@@ -128,12 +128,18 @@ test("real authenticated menu, order completion and dashboard flow", async ({ pa
       ).toBeVisible();
   }
   await page.goto(`/restaurants/${restaurantId}/dashboard`);
-  await expect(page.getByText("฿25", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("฿25.00", { exact: true }).first()).toBeVisible();
   const totals = await (
     await page.request.get(`${api}/api/restaurants/${restaurantId}/analytics/dashboard`)
   ).json();
   expect(Number(totals.sales.value)).toBe(25);
   expect(totals.orders.value).toBe(1);
+  await page.getByRole("link", { name: "Last 7 complete days" }).click();
+  await expect(page).toHaveURL(/period=last_7_complete_days/);
+  await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Comparison period", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Asia\/Bangkok/)).toBeVisible();
 });
 
 test("expired SSR access renews once and restores the deep link", async ({ page, account }) => {
