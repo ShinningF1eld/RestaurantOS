@@ -49,6 +49,12 @@ export function MetricValue({
             ? `Prior ${format(metric.prior)}`
             : "Prior unavailable"}
       </div>
+      {metric.change !== null && (
+        <div className="text-xs">
+          Change {Number(metric.change) > 0 ? "+" : ""}
+          {format(metric.change)}
+        </div>
+      )}
       {metric.change_percentage_points !== null ? (
         <div className="text-xs">{signed(metric.change_percentage_points)} pp</div>
       ) : metric.change_percent !== null ? (

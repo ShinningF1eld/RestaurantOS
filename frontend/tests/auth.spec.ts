@@ -140,6 +140,29 @@ test("real authenticated menu, order completion and dashboard flow", async ({ pa
   await page.reload();
   await expect(page.getByText("Comparison period", { exact: true })).toBeVisible();
   await expect(page.getByText(/Asia\/Bangkok/)).toBeVisible();
+  await expireAccess(page);
+  await page.reload();
+  await expect(page).toHaveURL(/dashboard\?period=last_7_complete_days/);
+  await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
+  const overviewRoute = `${api}/api/restaurants/${restaurantId}/analytics/overview?*`;
+  await page.route(
+    overviewRoute,
+    async (route) => {
+      await route.fulfill({
+        status: 503,
+        headers: {
+          "access-control-allow-origin": origin,
+          "access-control-allow-credentials": "true",
+        },
+        json: { detail: "Analytics report timed out. Retry the request." },
+      });
+    },
+    { times: 1 },
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("alert")).toHaveText("The report timed out. Try again.");
+  await page.getByRole("button", { name: "Retry report" }).click();
+  await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
 });
 
 test("expired SSR access renews once and restores the deep link", async ({ page, account }) => {
