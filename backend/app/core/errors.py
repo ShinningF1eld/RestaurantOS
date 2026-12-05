@@ -33,3 +33,7 @@ class ValidationError(DomainError):
 
 class ForbiddenError(DomainError):
     code = "forbidden"
+
+
+class UnavailableError(DomainError):
+    code = "unavailable"

@@ -1,9 +1,15 @@
-from fastapi import APIRouter, Depends
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import ValidationError
 from app.db.database import get_db
 from app.modules.auth.dependencies import get_current_principal
 from app.modules.auth.domain.principal import AuthenticatedPrincipal
+from app.modules.analytics.domain.reporting import Overview, Period
+from app.modules.analytics.report_service import ReportService
 from app.modules.analytics.schemas import (
     DashboardMetric,
     RestaurantDashboardAnalytics,
@@ -66,3 +72,35 @@ async def get_restaurant_dashboard_analytics(
             for item in data.top_selling_items
         ],
     )
+
+
+@router.get("/restaurants/{restaurant_id}/analytics/overview")
+async def get_overview(
+    restaurant_id: int,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    period: Period = "today",
+    start_date: Annotated[
+        str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    ] = None,
+    end_date: Annotated[
+        str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    ] = None,
+) -> Overview:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await ReportService(db, principal).overview(
+        restaurant_id,
+        period,
+        parse_report_date(start_date),
+        parse_report_date(end_date),
+    )
+
+
+def parse_report_date(value: str | None) -> date | None:
+    if value is None:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise ValidationError("Report dates must be valid ISO dates") from error

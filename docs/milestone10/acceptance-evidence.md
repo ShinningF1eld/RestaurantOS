@@ -1,0 +1,40 @@
+# Milestone 10 acceptance evidence
+
+Issues [#80–91](milestone-10-task.md) were read on 2026-12-05. They were all open.
+The prepared branch started at `443963f` on `d2e4f02`. Implementation and
+validation use the separate Milestone 10 worktree and disposable test resources.
+
+| Issue | Requirements | Evidence and remaining work |
+| --- | --- | --- |
+| #80 Overview | R1, R2, R6, R7 | Period and reconciliation tests, authenticated snapshot and timeout tests. Full backend integration gate in progress. |
+| #81 Line attribution | R3, R7, R8 | Pending |
+| #82 Sales breakdown | R1–R3, R6, R7 | Pending |
+| #83 Staff availability intervals | R5, R7, R8 | Pending |
+| #84 Ingredient stockout intervals | R4, R7, R8 | Pending |
+| #85 Coverage initialization and cutover rehearsal | R4, R5, R7, R8 | Pending. Existing deletion guard counts the creation audit entry as operational history. Preserve that guard and demonstrate that coverage metadata leaves previously deletable branches eligible. |
+| #86 Inventory and availability reports | R1, R2, R4–R7 | Pending |
+| #87 Overview dashboard | R1, R2, R6 | Pending |
+| #88 Sales dashboard | R1, R3, R6 | Pending |
+| #89 Inventory and availability dashboard | R1, R4–R6 | Pending |
+| #90 Plans and representative workload | R7, R9 | Pending |
+| #91 Integrated acceptance | R1–R9 | Pending. Candidate CI depends on publication authorization. |
+
+| Roadmap exit | Evidence |
+| --- | --- |
+| Documented dashboard metric definitions and verified fixture results | Open. The backend overview fixture exercises the published contract. The integrated walkthrough is pending. |
+| Explain plans and appropriate indexes for the test dataset | Open. The 100,000-order benchmark and index review are pending. |
+
+## Overview checkpoint
+
+`./scripts/validate.ps1 -Gate backend-static,backend-unit,backend-integration -NoInstall`
+was run with Python 3.12.13, the hash-verified development lock, and a unique
+Compose project. The first run stopped on a mypy error in the comparison reason
+type. The rerun passed backend static checks and all 546 unit tests. Integration
+results are pending.
+
+The forced report fixture uses 2026-12-05 09:15 Bangkok time. It expects
+THB 125.55 gross, THB 100.05 completed sales, two completed orders,
+THB 50.03 average, and one cancellation among four non-draft orders (25.00%).
+Prior completed sales are THB 30.00. Rows at either exclusive bound are
+excluded. The timeout test checks retry signaling via HTTP 503 and a subsequent
+successful request.
