@@ -8,6 +8,10 @@ from app.core.errors import ValidationError
 from app.db.database import get_db
 from app.modules.auth.dependencies import get_current_principal
 from app.modules.auth.domain.principal import AuthenticatedPrincipal
+from app.modules.analytics.domain.inventory_reports import (
+    InventoryReport,
+    InventoryTable,
+)
 from app.modules.analytics.domain.reporting import Overview, Period
 from app.modules.analytics.domain.sales import SalesBreakdown, SalesTable
 from app.modules.analytics.report_service import ReportService
@@ -128,4 +132,33 @@ async def get_sales_breakdown(
         table,
         limit,
         offset,
+    )
+
+
+@router.get("/restaurants/{restaurant_id}/analytics/inventory-availability")
+async def get_inventory_availability(
+    restaurant_id: int,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    period: Period = "today",
+    start_date: ReportDate = None,
+    end_date: ReportDate = None,
+    table: InventoryTable = "ingredients",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    ingredient_id: Annotated[int | None, Query(gt=0)] = None,
+    item_id: Annotated[int | None, Query(gt=0)] = None,
+) -> InventoryReport:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await ReportService(db, principal).inventory_availability(
+        restaurant_id,
+        period,
+        parse_report_date(start_date),
+        parse_report_date(end_date),
+        table,
+        limit,
+        offset,
+        ingredient_id,
+        item_id,
     )

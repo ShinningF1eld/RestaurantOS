@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.inventory.domain.transitions import InventoryStateSnapshot
@@ -22,7 +22,7 @@ class StockoutRepository:
         self.organization_id = organization_id
         self.restaurant_id = restaurant_id
 
-    def _open_intervals(self):
+    def _open_intervals(self) -> Select[tuple[StockoutInterval]]:
         return select(StockoutInterval).where(
             StockoutInterval.organization_id == self.organization_id,
             StockoutInterval.restaurant_id == self.restaurant_id,

@@ -1,5 +1,7 @@
 """Scoped PostgreSQL report queries over committed management facts."""
 
+from typing import Any
+
 from sqlalchemy import String, case, func, literal, select
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE
@@ -103,7 +105,7 @@ class ReportRepository:
         current = orders.c.is_current
         unknown = OrderItem.menu_snapshot_id.is_(None)
 
-        def total(column, predicate):
+        def total(column: Any, predicate: Any) -> ColumnElement[Any]:
             return func.coalesce(func.sum(column).filter(predicate), 0)
 
         result = (

@@ -15,7 +15,11 @@ GROSS_STATUSES = ("SUBMITTED", "ACCEPTED", "PREPARING", "READY", "COMPLETED")
 Period = Literal["today", "last_7_complete_days", "last_28_complete_days", "custom"]
 Granularity = Literal["hour", "day"]
 Reason = Literal[
-    "no_completed_orders", "no_orders", "refunds_not_recorded", "no_line_sales"
+    "no_completed_orders",
+    "no_orders",
+    "refunds_not_recorded",
+    "no_line_sales",
+    "coverage_unavailable",
 ]
 
 
@@ -119,11 +123,19 @@ def compare(
     *,
     reason: Reason | None = None,
     rate: bool = False,
+    comparable: bool = True,
+    precision: str = "0.01",
 ) -> Metric:
     current_reason = reason if current is None else None
     prior_reason = reason if prior is None else None
-    change_reason = current_reason or prior_reason
-    difference = current - prior if current is not None and prior is not None else None
+    change_reason = (
+        "coverage_unavailable" if not comparable else current_reason or prior_reason
+    )
+    difference = (
+        current - prior
+        if comparable and current is not None and prior is not None
+        else None
+    )
     relative = None
     relative_reason: Literal["zero_baseline"] | Reason | None = None
     if not rate:
@@ -134,12 +146,14 @@ def compare(
         elif prior is not None:
             relative = round_decimal(Decimal(difference) * 100 / Decimal(prior))
     return Metric(
-        current=round_decimal(current) if isinstance(current, Decimal) else current,
-        prior=round_decimal(prior) if isinstance(prior, Decimal) else prior,
+        current=round_decimal(current, precision)
+        if isinstance(current, Decimal)
+        else current,
+        prior=round_decimal(prior, precision) if isinstance(prior, Decimal) else prior,
         change=(
             None
             if rate
-            else round_decimal(difference)
+            else round_decimal(difference, precision)
             if isinstance(difference, Decimal)
             else difference
         ),
