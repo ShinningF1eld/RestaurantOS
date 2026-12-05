@@ -160,7 +160,9 @@ test("real authenticated menu, order completion and dashboard flow", async ({ pa
     { times: 1 },
   );
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByRole("alert")).toHaveText("The report timed out. Try again.");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "The report timed out. Try again." }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Retry report" }).click();
   await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
 });
