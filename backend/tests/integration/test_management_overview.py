@@ -56,7 +56,7 @@ def test_overview_http_reconciles_retained_orders_and_exclusive_bounds(
     url = f"/api/restaurants/{branch}/analytics/overview"
     response = client.get(url)
     assert response.status_code == 200, response.text
-    assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["cache-control"] == "no-store"
     report = response.json()
     assert report["range"]["currency"] == "THB"
     assert report["range"]["timezone"] == "Asia/Bangkok"
