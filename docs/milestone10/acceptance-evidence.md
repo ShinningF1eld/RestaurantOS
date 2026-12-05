@@ -9,7 +9,7 @@ validation use the separate Milestone 10 worktree and disposable test resources.
 | #80 Overview | R1, R2, R6, R7 | Overview fixture, live assignment/role changes, repeatable-read snapshot and timeout recovery passed the targeted PostgreSQL run. Full integration rerun is pending. |
 | #81 Line attribution | R3, R7, R8 | Live creation, draft replacement, rename, request replay, failed transition, and a nulled operational reference passed the targeted PostgreSQL regression. Seeded migration verification is pending. |
 | #82 Sales breakdown | R1–R3, R6, R7 | Targeted PostgreSQL fixture reconciled late completion, deletion, legacy grouping and pagination. Bounded M9 collector route admission passed. Worker interruption and broader replay checks remain. |
-| #83 Staff availability intervals | R5, R7, R8 | Pending |
+| #83 Staff availability intervals | R5, R7, R8 | PostgreSQL fixture proved create, disable, re-enable, idempotent updates, unrelated edits, audit rollback and retained hard-delete history. Controlled lock-overlap and migration-specific evidence remain. |
 | #84 Ingredient stockout intervals | R4, R7, R8 | Pending |
 | #85 Coverage initialization and cutover rehearsal | R4, R5, R7, R8 | Pending. Existing deletion guard counts the creation audit entry as operational history. Preserve that guard and demonstrate that coverage metadata leaves previously deletable branches eligible. |
 | #86 Inventory and availability reports | R1, R2, R4–R7 | Pending |
