@@ -675,7 +675,9 @@ def verify_trace_metadata_migration(
             == 0
         )
     # Compatible old code only: no ORM from the current app is run during downgrade.
-    run_alembic("downgrade", "c3d8e1f52a74", env=env)  # pragma: allowlist secret - public revision
+    run_alembic(
+        "downgrade", "c3d8e1f52a74", env=env
+    )  # pragma: allowlist secret - public revision
     with psycopg.connect(database.sync_url) as connection:
         assert snapshot(connection) == before
         assert legacy_data_snapshot(connection) == business
@@ -854,6 +856,58 @@ def verify_maintenance_cutover(
     )
 
 
+def verify_order_sales_attribution(
+    database: TestDatabase, env: Mapping[str, str], head: str
+) -> None:
+    with psycopg.connect(database.sync_url) as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM order_items "
+            "WHERE num_nonnulls(item_snapshot_id, menu_snapshot_id, menu_snapshot_name) <> 0"
+        ).fetchone() == (0,)
+        connection.execute(
+            "UPDATE order_items SET item_snapshot_id = menu_item_id, "
+            "menu_snapshot_id = %s, menu_snapshot_name = 'Snapshot menu' "
+            "WHERE order_id = %s",
+            (MENU_ID, COMPLETED_ORDER_ID),
+        )
+        before = connection.execute(
+            "SELECT * FROM order_items ORDER BY order_item_id"
+        ).fetchall()
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "alembic",
+            "downgrade",
+            "d4e9f2a63b85",  # pragma: allowlist secret - public revision
+        ],
+        cwd=BACKEND,
+        env=dict(env),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "Downgrade would discard retained sales attribution" in result.stderr
+    assert current_revision(database) == head
+    with psycopg.connect(database.sync_url) as connection:
+        assert (
+            connection.execute(
+                "SELECT * FROM order_items ORDER BY order_item_id"
+            ).fetchall()
+            == before
+        )
+        connection.execute(
+            "UPDATE order_items SET item_snapshot_id = NULL, menu_snapshot_id = NULL, "
+            "menu_snapshot_name = NULL WHERE order_id = %s",
+            (COMPLETED_ORDER_ID,),
+        )
+    print(
+        "PASS: legacy attribution stays unknown and downgrade preserves snapshots",
+        flush=True,
+    )
+
+
 def verify_legacy(head: str, script: ScriptDirectory, fail_after: str | None) -> None:
     graph = ancestors(script, head)
     if LEGACY_BASELINE not in graph:
@@ -892,6 +946,9 @@ def verify_legacy(head: str, script: ScriptDirectory, fail_after: str | None) ->
             "PASS: legacy tenant, order snapshots, and inventory history survived upgrade",
             flush=True,
         )
+
+        if "m10_order_snapshots" in graph:
+            verify_order_sales_attribution(database, env, head)
 
         if ORDER_INVENTORY_REVISION in graph:
             if RECIPE_REVISION not in graph:

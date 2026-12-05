@@ -554,6 +554,9 @@ class OrderService:
                 OrderItem(
                     menu_item_id=menu_item.menu_item_id,
                     item_name=menu_item.name,
+                    item_snapshot_id=menu_item.menu_item_id,
+                    menu_snapshot_id=menu_item.menu_id,
+                    menu_snapshot_name=menu_item.menu.name,
                     quantity=item_command.quantity,
                     unit_price=menu_item.price,
                     line_total=line_total,

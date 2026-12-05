@@ -7,7 +7,7 @@ validation use the separate Milestone 10 worktree and disposable test resources.
 | Issue | Requirements | Evidence and remaining work |
 | --- | --- | --- |
 | #80 Overview | R1, R2, R6, R7 | Overview fixture, live assignment/role changes, repeatable-read snapshot and timeout recovery passed the targeted PostgreSQL run. Full integration rerun is pending. |
-| #81 Line attribution | R3, R7, R8 | Pending |
+| #81 Line attribution | R3, R7, R8 | Live creation, draft replacement, rename, request replay, failed transition, and a nulled operational reference passed the targeted PostgreSQL regression. Seeded migration verification is pending. |
 | #82 Sales breakdown | R1–R3, R6, R7 | Pending |
 | #83 Staff availability intervals | R5, R7, R8 | Pending |
 | #84 Ingredient stockout intervals | R4, R7, R8 | Pending |
@@ -41,3 +41,19 @@ THB 50.03 average, and one cancellation among four non-draft orders (25.00%).
 Prior completed sales are THB 30.00. Rows at either exclusive upper bound are
 excluded. The timeout test checks retry signaling via HTTP 503 and a subsequent
 successful request.
+
+
+The initial backend integration gate collected 383 cases. It finished with
+380 passed, one monitoring-only skip, and two failures. The targeted rerun
+corrected the overview header assertion. The monitoring failure found that the
+collector's explicit HTTP route filters needed to include the new report template.
+
+## Order line attribution checkpoint
+
+After disposable `alembic upgrade head` reached `m10_order_snapshots`,
+`python -m pytest -q tests/integration/test_order_sales_attribution.py --tb=short`
+passed. The first snapshot recorded Lunch and Rice at THB 5.00. Replay
+preserved that response after catalog edits. Draft replacement captured Dinner
+and Fried rice at THB 12.00. The stable identities survived a null operational
+item reference. The seeded migration and downgrade guard still require the
+`migrations` gate.
