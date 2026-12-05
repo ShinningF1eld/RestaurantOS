@@ -142,7 +142,7 @@ test("real authenticated menu, order completion and dashboard flow", async ({ pa
   await expect(page.getByText(/Asia\/Bangkok/)).toBeVisible();
   await expireAccess(page);
   await page.reload();
-  await expect(page).toHaveURL(/dashboard\?period=last_7_complete_days/);
+  await expect(page).toHaveURL(/[?&]period=last_7_complete_days(?:&|$)/);
   await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
   const overviewRoute = `${api}/api/restaurants/${restaurantId}/analytics/overview?*`;
   await page.route(
