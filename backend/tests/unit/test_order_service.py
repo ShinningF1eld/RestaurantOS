@@ -7,7 +7,7 @@ from typing import Self, cast
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.menu_items import MenuItem
+from app.modules.catalog.repo.models import Menu, MenuItem
 from app.db.models.order import Order
 from app.modules.orders.domain.policies import OrderItemsLockedError
 from app.modules.orders.service import (
@@ -140,6 +140,7 @@ def item(menu_item_id: int = 1, price: str = "12.50") -> MenuItem:
         menu_item_id=menu_item_id,
         menu_id=1,
         name="Noodles",
+        menu=Menu(menu_id=1, name="Main"),
         price=Decimal(price),
         is_available=True,
     )

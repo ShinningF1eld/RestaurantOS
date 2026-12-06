@@ -2,6 +2,8 @@
 
 import time
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from uuid import UUID
 from typing import Literal
 
 from app.modules.events.service import CommandEvents, next_catalog_revision
@@ -11,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.diagnostics import record as observe
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.catalog.domain.policies import validate_menu_price
+from app.modules.catalog.repo.availability import AvailabilityRepository
 from app.modules.catalog.repo.models import Menu
 from app.modules.catalog.repo.models import MenuItem
 from app.modules.catalog.repo.queries import CatalogRepository
@@ -345,6 +348,9 @@ class CatalogService:
                     "is_available": menu_item.is_available,
                 },
             )
+            await AvailabilityRepository(
+                self._session, context.organization_id, menu.restaurant_id
+            ).set_state(menu_item, menu_item.is_available, "created", datetime.now(UTC))
             await self._emit_change(context, menu, "created", menu_item)
             await self._attach_menu_item_availability([menu_item])
         await self._invalidate_menu_items(context, menu_id)
@@ -473,6 +479,11 @@ class CatalogService:
                 menu_item.price = validate_menu_price(command.price)
             if command.is_available is not None:
                 menu_item.is_available = command.is_available
+            if before[3] != menu_item.is_available:
+                cause = "enabled" if menu_item.is_available else "disabled"
+                await AvailabilityRepository(
+                    self._session, context.organization_id, menu.restaurant_id
+                ).set_state(menu_item, menu_item.is_available, cause, datetime.now(UTC))
             await self._catalog.flush()
             await self._catalog.refresh_menu_item(menu_item)
             menu = await self._catalog.get_menu_by_id(menu_item.menu_id)
@@ -526,6 +537,10 @@ class CatalogService:
             if await self._catalog.menu_item_has_order_history(menu_item_id):
                 changed = menu_item.is_available
                 menu_item.is_available = False
+                if changed:
+                    await AvailabilityRepository(
+                        self._session, context.organization_id, menu.restaurant_id
+                    ).set_state(menu_item, False, "deactivated", datetime.now(UTC))
                 record(
                     self._session,
                     context,
@@ -548,8 +563,23 @@ class CatalogService:
                     restaurant_id=menu.restaurant_id,
                 )
                 await self._emit_change(context, menu, "deleted", menu_item)
+                await AvailabilityRepository(
+                    self._session, context.organization_id, menu.restaurant_id
+                ).set_state(menu_item, None, "deleted", datetime.now(UTC))
                 await self._catalog.delete_menu_item(menu_item)
                 outcome = "deleted"
             menu_id = menu_item.menu_id
         await self._invalidate_menu_items(context, menu_id)
         return outcome
+
+
+async def seed_availability(
+    session: AsyncSession,
+    organization_id: UUID,
+    restaurant_id: int,
+    observed_at: datetime,
+) -> None:
+    """Record a baseline in the caller's scoped, branch-locked transaction."""
+    await AvailabilityRepository(session, organization_id, restaurant_id).baseline(
+        observed_at
+    )

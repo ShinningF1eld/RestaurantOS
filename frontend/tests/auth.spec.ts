@@ -128,12 +128,43 @@ test("real authenticated menu, order completion and dashboard flow", async ({ pa
       ).toBeVisible();
   }
   await page.goto(`/restaurants/${restaurantId}/dashboard`);
-  await expect(page.getByText("฿25", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("฿25.00", { exact: true }).first()).toBeVisible();
   const totals = await (
     await page.request.get(`${api}/api/restaurants/${restaurantId}/analytics/dashboard`)
   ).json();
   expect(Number(totals.sales.value)).toBe(25);
   expect(totals.orders.value).toBe(1);
+  await page.getByRole("link", { name: "Last 7 complete days" }).click();
+  await expect(page).toHaveURL(/period=last_7_complete_days/);
+  await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Comparison period", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Asia\/Bangkok/)).toBeVisible();
+  await expireAccess(page);
+  await page.reload();
+  await expect(page).toHaveURL(/[?&]period=last_7_complete_days(?:&|$)/);
+  await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
+  const overviewRoute = `${api}/api/restaurants/${restaurantId}/analytics/overview?*`;
+  await page.route(
+    overviewRoute,
+    async (route) => {
+      await route.fulfill({
+        status: 503,
+        headers: {
+          "access-control-allow-origin": origin,
+          "access-control-allow-credentials": "true",
+        },
+        json: { detail: "Analytics report timed out. Retry the request." },
+      });
+    },
+    { times: 1 },
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByRole("alert").filter({ hasText: "The report timed out. Try again." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Retry report" }).click();
+  await expect(page.getByRole("heading", { name: "Daily completed sales" })).toBeVisible();
 });
 
 test("expired SSR access renews once and restores the deep link", async ({ page, account }) => {
@@ -747,4 +778,135 @@ test("employee cannot see or call inventory operations", async ({ page, account 
     page.request.get(`${listUrl}/${ingredientId}/movements`),
   ]);
   expect(denied.map((response) => response.status())).toEqual([403, 403, 403, 403, 403]);
+});
+
+test("sales breakdown preserves creation-period attribution after a catalog rename", async ({
+  page,
+  account,
+}) => {
+  await signIn(page, account);
+  const { restaurantId, menuId } = await createCatalog(page);
+  const items = await (await page.request.get(`${api}/menus/${menuId}/items`)).json();
+  const created = await page.request.post(`${api}/api/restaurants/${restaurantId}/orders`, {
+    headers,
+    data: {
+      idempotency_key: randomUUID(),
+      items: [{ menu_item_id: items[0].menu_item_id, quantity: 2 }],
+    },
+  });
+  expect(created.status()).toBe(201);
+  const orderId = (await created.json()).order_id;
+  const originalDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(
+    new Date(Date.now() - 86_400_000),
+  );
+  const python =
+    process.env.PLAYWRIGHT_PYTHON ??
+    path.resolve(
+      "../backend/.venv",
+      process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+    );
+  execFileSync(
+    python,
+    [path.resolve("tests/seed-auth.py"), "order-date", account.id, String(orderId), originalDate],
+    { stdio: "pipe", timeout: 20_000 },
+  );
+  expect(
+    (
+      await page.request.put(`${api}/menus/${menuId}`, {
+        headers,
+        data: { name: "Browser renamed menu" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  for (const status of ["SUBMITTED", "ACCEPTED", "PREPARING", "READY", "COMPLETED"]) {
+    expect(
+      (await page.request.put(`${api}/api/orders/${orderId}`, { headers, data: { status } })).ok(),
+    ).toBeTruthy();
+  }
+  await page.goto(
+    `/restaurants/${restaurantId}/dashboard?period=custom&start_date=${originalDate}&end_date=${originalDate}`,
+  );
+  await expect(page.getByText("฿25.00", { exact: true }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Sales Breakdown", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Browser noodles" })).toContainText(
+    "฿25.00",
+  );
+  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Browser dinner" })).toContainText("฿25.00");
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: "Browser dinner" })).toBeVisible();
+  await expect(page).toHaveURL(/table=categories/);
+});
+
+test("manager navigates inventory analytics and loses an open detail after revocation", async ({
+  page,
+  account,
+}) => {
+  await signIn(page, account);
+  const { restaurantId } = await createCatalog(page);
+  const inventory = `${api}/api/restaurants/${restaurantId}/inventory/ingredients`;
+  const created = await page.request.post(inventory, {
+    headers,
+    data: {
+      name: "Report rice",
+      unit: "g",
+      opening_quantity: "0",
+      reorder_threshold: "2",
+      idempotency_key: randomUUID(),
+    },
+  });
+  expect(created.status()).toBe(201);
+  const ingredient = (await created.json()).id;
+  for (const kind of ["receipt", "waste"]) {
+    expect(
+      (
+        await page.request.post(`${inventory}/${ingredient}/movements`, {
+          headers,
+          data: {
+            kind,
+            quantity: "1.250",
+            reason: "Analytics fixture",
+            idempotency_key: randomUUID(),
+          },
+        })
+      ).status(),
+    ).toBe(201);
+  }
+  const python =
+    process.env.PLAYWRIGHT_PYTHON ??
+    path.resolve(
+      "../backend/.venv",
+      process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+    );
+  const seed = (action: "manager" | "unassign") =>
+    execFileSync(
+      python,
+      [path.resolve("tests/seed-auth.py"), action, account.id, String(restaurantId)],
+      { stdio: "pipe", timeout: 20_000 },
+    );
+  seed("manager");
+  await page.goto(`/restaurants/${restaurantId}/dashboard`);
+  await expect(page.getByRole("heading", { name: "Completed sales", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Inventory & Availability", exact: true }).click();
+  await expect(page.getByText("Current · Partially covered", { exact: false })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Report rice" })).toContainText("1.250 g");
+  await page.getByRole("link", { name: "Staff availability", exact: true }).click();
+  await page.getByRole("link", { name: "Browser noodles", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Staff availability history" })).toBeVisible();
+  await page.getByRole("link", { name: "Ingredients", exact: true }).click();
+  await page.getByRole("link", { name: "Report rice", exact: true }).click();
+  await expect(page.getByText("Initial zero stock", { exact: true })).toBeVisible();
+  await expect(page.getByText("Stock depleted", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Last 7 complete days", exact: true }).click();
+  await expect(page.getByText("Current · Before coverage", { exact: false })).toBeVisible();
+  await expect(page.getByText("Initial zero stock", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(page).toHaveURL(/period=today/);
+  await expect(page.getByText("Current · Partially covered", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Report rice", exact: true }).click();
+  await expect(page.getByText("Stock depleted", { exact: true })).toBeVisible();
+  seed("unassign");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("Stock depleted", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Stockout history" })).toHaveCount(0);
 });

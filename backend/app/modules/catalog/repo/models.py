@@ -1,6 +1,18 @@
+from datetime import datetime
+from uuid import UUID
 from decimal import Decimal
 from typing import TYPE_CHECKING
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Numeric, String
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Numeric,
+    String,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -75,3 +87,40 @@ class MenuItem(Base):
         "Menu",
         back_populates="items",
     )
+
+
+class AvailabilityInterval(Base):
+    """Observed staff setting retained independently of the operational item."""
+
+    __tablename__ = "catalog_availability_intervals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "organization_id"],
+            ["restaurants.id", "restaurants.organization_id"],
+            ondelete="CASCADE",
+            name="fk_catalog_availability_branch",
+        ),
+        CheckConstraint(
+            "(closed_at IS NULL AND closing_cause IS NULL) OR "
+            "(closed_at IS NOT NULL AND closed_at >= opened_at AND closing_cause IS NOT NULL)",
+            name="ck_catalog_availability_close",
+        ),
+        Index(
+            "uq_catalog_availability_open",
+            "restaurant_id",
+            "item_id",
+            unique=True,
+            postgresql_where=text("closed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column()
+    restaurant_id: Mapped[int] = mapped_column()
+    item_id: Mapped[int] = mapped_column()
+    item_name: Mapped[str] = mapped_column()
+    enabled: Mapped[bool] = mapped_column()
+    opening_cause: Mapped[str] = mapped_column()
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closing_cause: Mapped[str | None] = mapped_column()

@@ -368,10 +368,21 @@ def test_retained_sales_and_export_match_projection_through_replay_and_deletion(
             if name == "analytics.deliveries"
         )
 
+    management_url = (
+        f"/api/restaurants/{branch}/analytics/overview?period=last_7_complete_days"
+    )
+
+    def management_sales():
+        response = authenticated_client.get(management_url)
+        assert response.status_code == 200, response.text
+        return Decimal(response.json()["completed_sales"]["current"])
+
     reconcile(2, Decimal("100000000.01"))
+    assert management_sales() == Decimal("100000006.99")
     assert authenticated_client.delete("/api/orders/101").status_code == 204
     assert snapshot().analytics_backlog["queued"][0] == 1
     assert snapshot().completed_orders == 2
+    assert management_sales() == Decimal("7.00")
     deleted = next(
         row
         for _, row in event_rows()
@@ -379,6 +390,7 @@ def test_retained_sales_and_export_match_projection_through_replay_and_deletion(
     )
     assert asyncio.run(execute(deleted)).acknowledge
     reconcile(1, Decimal("0.02"))
+    assert management_sales() == Decimal("7.00")
     foreign_url = f"/api/restaurants/{second[1]}/analytics/dashboard"
     assert authenticated_client.get(foreign_url).status_code == 404
     with TestClient(app) as anonymous:

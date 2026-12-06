@@ -92,6 +92,15 @@ pooled connections, so this does not establish equivalent production speedup.
 See its [verification](docs/milestone8/verification-milestone8-worker-db-pool.md)
 for current gates and remaining acceptance boundaries.
 
+## Management analytics
+
+The restaurant dashboard shows Bangkok-period overview metrics, item and menu
+sales, inventory usage and waste, stockouts and staff availability. Existing
+branches need scoped interval initialization to report observed history.
+See the [report API and metric dictionary](docs/api/management-analytics.md),
+[cutover procedure](docs/runbooks/analytics-coverage.md), and
+[verification matrix](docs/milestone10/acceptance-evidence.md).
+
 ## Optional local monitoring
 
 Current M9 observability has a five-service monitoring foundation and optional

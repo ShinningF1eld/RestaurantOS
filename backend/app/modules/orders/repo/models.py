@@ -101,6 +101,12 @@ class Order(Base):
 
 class OrderItem(Base):
     __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint(
+            "num_nonnulls(item_snapshot_id, menu_snapshot_id, menu_snapshot_name) IN (0, 3)",
+            name="ck_order_items_sales_snapshot_complete",
+        ),
+    )
 
     order_item_id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
@@ -113,6 +119,11 @@ class OrderItem(Base):
         ForeignKey("menu_items.menu_item_id", ondelete="SET NULL"),
         nullable=True,
     )
+
+    # Historical identities survive removal of the operational foreign key.
+    item_snapshot_id: Mapped[int | None] = mapped_column()
+    menu_snapshot_id: Mapped[int | None] = mapped_column()
+    menu_snapshot_name: Mapped[str | None] = mapped_column(String)
 
     quantity: Mapped[int] = mapped_column(nullable=False)
 

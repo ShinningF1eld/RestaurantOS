@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import contains_eager, selectinload
 
 from app.modules.catalog.repo.models import Menu
 from app.modules.catalog.repo.models import MenuItem
@@ -78,6 +78,7 @@ class OrderRepository:
         result = await self._session.execute(
             select(MenuItem)
             .join(Menu)
+            .options(contains_eager(MenuItem.menu))
             .join(Restaurant)
             .where(
                 Menu.restaurant_id == restaurant_id,

@@ -371,18 +371,33 @@ def test_failures_roll_back_complete_business_command(
                 db.execute(text("DROP FUNCTION t3_reject()"))
 
 
-@pytest.mark.parametrize("second_name,expected_events", [("Evening", 1), ("Late", 2)])
+@pytest.mark.parametrize(
+    "aggregate,second_value,expected_events",
+    [
+        ("menu", "Evening", 1),
+        ("menu", "Late", 2),
+        ("menu_item", False, 1),
+        ("menu_item", True, 2),
+    ],
+)
 def test_overlapping_catalog_updates_use_locked_state_and_unique_revisions(
     authenticated_client,
     auth_user,
     monkeypatch,
-    second_name,
+    aggregate,
+    second_value,
     expected_events,
 ):
     client = authenticated_client
     restaurant = create_restaurant(client)
-    create_menu_item(client, restaurant)
+    item = create_menu_item(client, restaurant)
     menu = rows("menus")[0]["menu_id"]
+    is_item = aggregate == "menu_item"
+    target = f"/menu-items/{item}" if is_item else f"/menus/{menu}"
+    first_fields = {"is_available": False} if is_item else {"name": "Evening"}
+    second_fields = (
+        {"is_available": second_value} if is_item else {"name": second_value}
+    )
     ((manager, _),) = add_role_clients(auth_user, restaurant, ("MANAGER",))
     # Model one real API event loop, including its lifespan-owned Redis pool.
     monkeypatch.setattr(manager, "portal", client.portal)
@@ -408,23 +423,33 @@ def test_overlapping_catalog_updates_use_locked_state_and_unique_revisions(
     monkeypatch.setattr(InventoryRepository, "lock_restaurant", controlled_lock)
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first = pool.submit(client.put, f"/menus/{menu}", json={"name": "Evening"})
+            first = pool.submit(client.put, target, json=first_fields)
             try:
                 assert first_locked.wait(15)
-                second = pool.submit(
-                    manager.put, f"/menus/{menu}", json={"name": second_name}
-                )
+                second = pool.submit(manager.put, target, json=second_fields)
                 assert second_entered.wait(15)
                 assert not second.done(), "Second command passed held restaurant lock"
             finally:
                 release_first.set()
             first, second = first.result(30), second.result(30)
         assert first.status_code == second.status_code == 200
-        changes = [e for e in events() if e["aggregate_type"] == "menu"]
+        changes = [e for e in events() if e["aggregate_type"] == aggregate]
         assert [e["aggregate_revision"] for e in changes] == list(
             range(1, expected_events + 2)
         )
-        assert rows("menus")[0]["name"] == second_name
+        if is_item:
+            histories = sorted(
+                rows("catalog_availability_intervals"), key=lambda row: row["id"]
+            )
+            assert [row["enabled"] for row in histories] == (
+                [True, False, True] if second_value else [True, False]
+            )
+            assert histories[-1]["closed_at"] is None
+            assert [row["closed_at"] for row in histories[:-1]] == [
+                row["opened_at"] for row in histories[1:]
+            ]
+        else:
+            assert rows("menus")[0]["name"] == second_value
         assert_fanout()
     finally:
         manager.close()

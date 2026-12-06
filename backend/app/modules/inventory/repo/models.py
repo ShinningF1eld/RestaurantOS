@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -264,3 +265,42 @@ class InventoryMovement(Base):
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+
+
+class StockoutInterval(Base):
+    """Observed active-zero ingredient episode."""
+
+    __tablename__ = "inventory_stockout_intervals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "organization_id"],
+            ["restaurants.id", "restaurants.organization_id"],
+            ondelete="CASCADE",
+            name="fk_inventory_stockout_branch",
+        ),
+        CheckConstraint(
+            "(closed_at IS NULL AND closing_cause IS NULL) OR "
+            "(closed_at IS NOT NULL AND closed_at >= opened_at AND closing_cause IS NOT NULL)",
+            name="ck_inventory_stockout_close",
+        ),
+        CheckConstraint(
+            "opening_origin IN ('initial', 'restored', 'depleted', 'baseline')",
+            name="ck_inventory_stockout_origin",
+        ),
+        Index(
+            "uq_inventory_stockout_open",
+            "restaurant_id",
+            "ingredient_id",
+            unique=True,
+            postgresql_where=text("closed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column()
+    restaurant_id: Mapped[int] = mapped_column()
+    ingredient_id: Mapped[int] = mapped_column()
+    opening_origin: Mapped[str] = mapped_column()
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closing_cause: Mapped[str | None] = mapped_column()

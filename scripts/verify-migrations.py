@@ -675,7 +675,11 @@ def verify_trace_metadata_migration(
             == 0
         )
     # Compatible old code only: no ORM from the current app is run during downgrade.
-    run_alembic("downgrade", "c3d8e1f52a74", env=env)  # pragma: allowlist secret - public revision
+    run_alembic(
+        "downgrade",
+        "c3d8e1f52a74",  # pragma: allowlist secret - public revision
+        env=env,
+    )
     with psycopg.connect(database.sync_url) as connection:
         assert snapshot(connection) == before
         assert legacy_data_snapshot(connection) == business
@@ -847,9 +851,151 @@ def verify_maintenance_cutover(
                 == 2
             )
         assert current_revision(restored) == head
+        if "m10_report_coverage" in ancestors(migration_script(), head):
+            first_coverage = cli("analytics-init-coverage")
+            second_coverage = cli("analytics-init-coverage")
+            assert first_coverage["outcome"] == "initialized"
+            assert second_coverage["outcome"] == "already_initialized"
+            assert first_coverage["observed_at"] == second_coverage["observed_at"]
+            with psycopg.connect(restored.sync_url) as connection:
+                assert legacy_data_snapshot(connection) == before
+                coverage = connection.execute(
+                    "SELECT observed_at, source, reason, operator FROM analytics_report_coverage"
+                ).fetchone()
+                assert coverage is not None
+                assert coverage[1:3] == ("maintenance", "Disposable cutover rehearsal")
+                assert coverage[3]
+                assert connection.execute(
+                    "SELECT opened_at, opening_cause FROM catalog_availability_intervals"
+                ).fetchall() == [(coverage[0], "baseline")]
+                after = schema_snapshot(connection)
+            rejected = subprocess.run(
+                [sys.executable, "-m", "alembic", "downgrade", "m10_stockouts"],
+                cwd=BACKEND,
+                env=isolated,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert rejected.returncode != 0
+            assert (
+                "Downgrade would discard interval coverage provenance"
+                in rejected.stderr
+            )
+            assert current_revision(restored) == head
+            with psycopg.connect(restored.sync_url) as connection:
+                assert schema_snapshot(connection) == after
+                assert (
+                    connection.execute(
+                        "SELECT observed_at, source, reason, operator FROM analytics_report_coverage"
+                    ).fetchone()
+                    == coverage
+                )
+            print(
+                "PASS: restored M10 baseline, stable rerun, and coverage downgrade guard",
+                flush=True,
+            )
         run_alembic("check", env=isolated)
     print(
         "PASS: disposable backup/restore, legacy cutover CLI/rerun/rebuild/reconcile and maintenance downgrade guard",
+        flush=True,
+    )
+
+
+def verify_order_sales_attribution(
+    database: TestDatabase, env: Mapping[str, str], head: str
+) -> None:
+    with psycopg.connect(database.sync_url) as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM order_items "
+            "WHERE num_nonnulls(item_snapshot_id, menu_snapshot_id, menu_snapshot_name) <> 0"
+        ).fetchone() == (0,)
+        connection.execute(
+            "UPDATE order_items SET item_snapshot_id = menu_item_id, "
+            "menu_snapshot_id = %s, menu_snapshot_name = 'Snapshot menu' "
+            "WHERE order_id = %s",
+            (MENU_ID, COMPLETED_ORDER_ID),
+        )
+        before = connection.execute(
+            "SELECT * FROM order_items ORDER BY order_item_id"
+        ).fetchall()
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "alembic",
+            "downgrade",
+            "d4e9f2a63b85",  # pragma: allowlist secret - public revision
+        ],
+        cwd=BACKEND,
+        env=dict(env),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "Downgrade would discard retained sales attribution" in result.stderr
+    assert current_revision(database) == head
+    with psycopg.connect(database.sync_url) as connection:
+        assert (
+            connection.execute(
+                "SELECT * FROM order_items ORDER BY order_item_id"
+            ).fetchall()
+            == before
+        )
+        connection.execute(
+            "UPDATE order_items SET item_snapshot_id = NULL, menu_snapshot_id = NULL, "
+            "menu_snapshot_name = NULL WHERE order_id = %s",
+            (COMPLETED_ORDER_ID,),
+        )
+    print(
+        "PASS: legacy attribution stays unknown and downgrade preserves snapshots",
+        flush=True,
+    )
+
+
+def verify_interval_downgrade_guards(
+    database: TestDatabase, env: Mapping[str, str], head: str
+) -> None:
+    for table, insert, target, message in (
+        (
+            "catalog_availability_intervals",
+            "INSERT INTO catalog_availability_intervals "
+            "(organization_id,restaurant_id,item_id,item_name,enabled,opening_cause,opened_at) "
+            "SELECT organization_id,id,101,'Legacy item',true,'baseline',now() FROM restaurants WHERE id=101",
+            "m10_order_snapshots",
+            "Downgrade would discard staff availability history",
+        ),
+        (
+            "inventory_stockout_intervals",
+            "INSERT INTO inventory_stockout_intervals "
+            "(organization_id,restaurant_id,ingredient_id,opening_origin,opened_at) "
+            "SELECT organization_id,id,101,'baseline',now() FROM restaurants WHERE id=101",
+            "m10_availability",
+            "Downgrade would discard ingredient stockout history",
+        ),
+    ):
+        with psycopg.connect(database.sync_url) as connection:
+            connection.execute(insert)
+            schema = schema_snapshot(connection)
+            before = connection.execute(f"SELECT * FROM {table}").fetchall()
+            assert len(before) == 1
+        rejected = subprocess.run(
+            [sys.executable, "-m", "alembic", "downgrade", target],
+            cwd=BACKEND,
+            env=dict(env),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert rejected.returncode != 0 and message in rejected.stderr
+        assert current_revision(database) == head
+        with psycopg.connect(database.sync_url) as connection:
+            assert schema_snapshot(connection) == schema
+            assert connection.execute(f"SELECT * FROM {table}").fetchall() == before
+            connection.execute(f"DELETE FROM {table} WHERE id = %s", (before[0][0],))
+    print(
+        "PASS: interval downgrade guards preserve staff and stockout histories",
         flush=True,
     )
 
@@ -892,6 +1038,12 @@ def verify_legacy(head: str, script: ScriptDirectory, fail_after: str | None) ->
             "PASS: legacy tenant, order snapshots, and inventory history survived upgrade",
             flush=True,
         )
+
+        if "m10_order_snapshots" in graph:
+            verify_order_sales_attribution(database, env, head)
+
+        if "m10_stockouts" in graph:
+            verify_interval_downgrade_guards(database, env, head)
 
         if ORDER_INVENTORY_REVISION in graph:
             if RECIPE_REVISION not in graph:

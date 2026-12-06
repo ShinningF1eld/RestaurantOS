@@ -20,6 +20,7 @@ from app.modules.inventory.repo.models import (
     InventoryLowStockEpisode,
     InventoryMovement,
 )
+from app.modules.inventory.repo.stockouts import StockoutRepository
 from app.modules.inventory.repo.queries import (
     InventoryRepository,
     InventoryTransitionRepository,
@@ -149,6 +150,11 @@ async def record_inventory_transition(
     if not inventory_state_changed(before, after):
         return None
 
+    timestamp = occurred_at or datetime.now(timezone.utc)
+    await StockoutRepository(session, organization_id, item.restaurant_id).transition(
+        before, after, timestamp
+    )
+
     if before is None:
         # A new ingredient's initial authoritative state is its first revision.
         item.state_revision = max(1, item.state_revision)
@@ -165,7 +171,6 @@ async def record_inventory_transition(
     if boundary == "opened":
         if episode is not None:
             raise RuntimeError("normal inventory state has an unresolved low episode")
-        timestamp = occurred_at or datetime.now(timezone.utc)
         episode = InventoryLowStockEpisode(
             episode_id=uuid4(),
             organization_id=organization_id,
@@ -187,7 +192,6 @@ async def record_inventory_transition(
             episode_id=episode.episode_id, kind="opened", occurred_at=timestamp
         )
     elif boundary == "resolved" and before is not None and episode is not None:
-        timestamp = occurred_at or datetime.now(timezone.utc)
         reason = episode_resolution_reason(before, after)
         episode.resolved_at = timestamp
         episode.resolution_reason = reason
@@ -661,3 +665,15 @@ class InventoryService:
         _, repo = await self.prepare(restaurant_id, "inventory.read")
         await repo.ingredient(restaurant_id, ingredient_id)
         return await repo.movements(ingredient_id, limit, offset)
+
+
+async def seed_stockouts(
+    session: AsyncSession,
+    organization_id: UUID,
+    restaurant_id: int,
+    observed_at: datetime,
+) -> None:
+    """Record an active-zero baseline in the caller's scoped, branch-locked transaction."""
+    await StockoutRepository(session, organization_id, restaurant_id).baseline(
+        observed_at
+    )

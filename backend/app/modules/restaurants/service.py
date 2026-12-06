@@ -3,6 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
+from app.modules.analytics.coverage_service import register_new_branch_coverage
 from app.modules.restaurants.repo.models import Restaurant
 from app.modules.restaurants.repo.queries import RestaurantRepository
 from app.modules.auth.domain.principal import AuthenticatedPrincipal
@@ -40,6 +41,9 @@ class RestaurantService:
             await self._restaurants.add(restaurant)
             await self._restaurants.flush()
             await self._restaurants.refresh(restaurant)
+            await register_new_branch_coverage(
+                self._session, context.organization_id, restaurant.id
+            )
             record(
                 self._session,
                 context,
