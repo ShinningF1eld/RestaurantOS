@@ -1,7 +1,9 @@
 # Milestone 10 acceptance evidence
 
 The worktree started at `443963f` on `d2e4f02`. All twelve
-[GitHub issues](milestone-10-task.md) were open when read on 2026-12-05.
+[GitHub issues](milestone-10-task.md) remained open at the 2026-12-06
+recheck. All twelve live acceptance-criteria blocks matched the tracked task
+plan, and the issues had no comments.
 Verification used Python 3.12.13, Node 24.14.1, locked dependencies and
 owned disposable PostgreSQL and Redis resources. Application cutover and
 candidate publication are separate operations.
@@ -19,7 +21,7 @@ candidate publication are separate operations.
 | #88 Sales dashboard | R1, R3, R6 | Chromium verified late completion on the creation day, retained menu label after rename, section reload and tab URLs. |
 | #89 Inventory dashboard | R1, R4–R6 | Chromium verified assigned Manager access, partial and pre-coverage states, both drill-downs, ledger quantity in grams, and clearing an open detail after assignment loss. |
 | #90 Plans and indexes | R7, R9 | The 100,000-target-order benchmark compared the existing and experimental line lookup indexes with sibling and foreign branches, reconciliation, interruption, and retained plans. [Measured results](performance-milestone10.md) |
-| #91 Integrated acceptance | R1–R9 | Local gates and candidate CI are recorded below. Confirm both roadmap exits before closing the milestone. |
+| #91 Integrated acceptance | R1–R9 | Both roadmap exits have local evidence. All ten locked gates and the separate stored-telemetry workload passed. Hosted PR CI remains pending publication authorization. |
 
 | Roadmap exit | Evidence |
 | --- | --- |
@@ -67,8 +69,54 @@ candidate publication are separate operations.
 | `./scripts/validate.ps1 -Gate frontend-static,frontend-tests -NoInstall` | Static and component, client and server unit suites passed on the dashboard slices. |
 | `python scripts/run-browser-tests.py --grep "real authenticated menu\|sales breakdown preserves\|manager navigates inventory analytics"` | Three passed in an isolated production Next.js build against the real API, with traces disabled. The initial run found the uncovered stockout detail and the currency presentation issues, both corrected. |
 | `./backend/.venv/Scripts/python.exe scripts/benchmark-management-analytics.py --samples 15 --compare-line-index --output test-results/analytics-management-reconciled.json` | Passed with all reports independently reconciled. Original metadata export failed due to the Windows Git configuration passed into the subprocess. The retained rerun isolates that configuration. |
-| `./scripts/validate.ps1` | First run stopped on a public migration identifier flagged after the inline annotation moved during formatting. The annotation was restored. The next run surfaced duplicate coverage on branch update. The branch-update contract and unchanged marker passed after correction. The final gate reruns are in progress. |
+| `./scripts/validate.ps1` | First run stopped on a public migration identifier flagged after the inline annotation moved during formatting. The annotation was restored. The next run surfaced duplicate coverage on branch update. The branch-update contract and unchanged marker passed after correction. A subsequent run passed 389 integration cases, skipped the opt-in monitoring case, and timed out in the restarted-worker trace test. The targeted rerun passed. See the serial acceptance below. |
 | GitHub Actions pull-request runs and combined status | GitHub returned no workflow runs and no statuses for the unpublished candidate checked. Candidate PR CI and `Milestone 6 acceptance` are unverified. |
+
+## Serial acceptance on 2026-12-06
+
+Implementation candidate `c7fb592affd51cb9d9a6bfb58a7205cfe86bbd43`
+passed `./scripts/validate.ps1` in one serial invocation after Docker Desktop
+startup. The command installed the committed Python and npm locks and took
+the normal ten gates. `PYTEST_ADDOPTS` supplied a unique `--basetemp` path
+for diagnostic retention. No gate or test selection was changed. The runner
+exited 0 and recorded `PASS: full validation`.
+
+| Gate | Result |
+| --- | --- |
+| baseline | Compose configuration, package integrity and the tracked secret scan passed. |
+| backend-static | Ruff lint and format, mypy and the shared harness checks passed. |
+| frontend-static | ESLint, Prettier, Next.js type generation and TypeScript passed. |
+| backend-unit | 546 passed. |
+| backend-integration | 390 passed, with the explicit stored-telemetry workload skipped by its normal marker. The integrated database had no Alembic drift. The separate stored-telemetry run below covered the skip. |
+| frontend-tests | 11 client, 19 component and 7 server tests passed. |
+| frontend-build | The production Next.js build and route generation passed. |
+| migrations | Clean and seeded upgrades reached the single head `m10_report_coverage` with no drift. Backup and restore, CLI rerun and snapshot, staff availability, stockout and coverage downgrade guards passed. |
+| browser | 31 Chromium tests and the HTTPS gateway scenarios passed. Both intentional failure probes propagated failure and removed their owned resources. Auth traces stayed disabled. |
+| image | Backend and standalone frontend image checks, the locked monitoring parsers, dashboard/PromQL checks and private production API export to Prometheus, Loki and Tempo passed. |
+
+The previous restarted-worker trace test waited 25 seconds for all deliveries
+and had an empty restarted-worker log. The isolated rerun and the full serial
+rerun passed. The serial worker log retained startup, shutdown, and 18 consumer
+attempt records across analytics, alerts and the notification sink. The
+prior timeout's root cause remains undetermined. Worker behavior and the
+deadline were unchanged. The UTC operator sales, projection replay and
+deletion cases passed in the serial run.
+
+`./backend/.venv/Scripts/python.exe scripts/check-api-observability.py` ran
+after the ten gates and exited 0. The isolated stored-telemetry workload
+verified 260 metric series, 246 capacity groups after a quiet re-export,
+zero in-flight requests, correlated Loki/Tempo records, Collector privacy
+filters and owned cleanup.
+
+Local logs are in `test-results/m10-serial-c1c3bd3533/validation.log` and
+`test-results/m10-serial-c1c3bd3533/stored-telemetry.log`. The serial run
+tested the implementation candidate above. The evidence commit changes
+this document only. The benchmark and candidate have identical report
+implementation, Alembic revisions, benchmark harness and seed SQL.
+The shared workflow and `Milestone 6 acceptance` enforcement are unchanged.
+GitHub returned zero pull-request workflow runs and zero commit statuses for
+the local implementation candidate.
+
 
 The developer application environment was outside the validation scope. No application migration, cutover, merge, issue closure or publication
 was performed.
